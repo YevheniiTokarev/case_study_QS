@@ -4,17 +4,18 @@
 #include <thread>
 #include <functional>
 #include <iostream>
+#include <utility>
 
 using namespace std::chrono_literals;
 
 void StartThread(
     std::thread& thread,
     std::atomic<bool>& running,
-    const std::function<bool(void)>& Process,
+    std::function<bool(void)> Process,
     const std::chrono::seconds timeout)
 {
     thread = std::thread(
-        [&] ()
+        [&running, Process = std::move(Process), timeout]()
         {
             auto start = std::chrono::high_resolution_clock::now();
             while(running)
@@ -25,7 +26,7 @@ void StartThread(
                 auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
                 if (aborted || duration > timeout)
                 {
-                    running = false;
+                    running.store(false);
                     break;
                 }
             }
@@ -42,7 +43,7 @@ int main(int argc, char **argv)
 
     StartThread(
         my_thread1,
-        my_running, 
+        my_running,
         [&]()
         {
             // "some actions" simulated with waiting
@@ -54,7 +55,7 @@ int main(int argc, char **argv)
 
     StartThread(
         my_thread2,
-        my_running, 
+        my_running,
         [&]()
         {
             // "some actions" simulated with waiting 
